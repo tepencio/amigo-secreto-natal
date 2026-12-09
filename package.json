@@ -1,0 +1,15 @@
+{
+  "name": "amigo-secreto-natal",
+  "version": "1.0.0",
+  "description": "Amigo Secreto de Natal com links secretos individuais prontos para enviar no WhatsApp.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test"
+  }
+}
