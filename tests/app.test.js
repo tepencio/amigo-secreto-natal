@@ -175,6 +175,35 @@ describe('armazenamento', () => {
     assert.equal(s.draw, null);
   });
 
+  test('preserva o resumo da auditoria ao salvar e carregar', () => {
+    const storage = fakeStorage();
+    const state = createEmptyState();
+    state.participants = [
+      { id: 'a', name: 'Ana', phone: '' },
+      { id: 'b', name: 'Bia', phone: '' },
+      { id: 'c', name: 'Caio', phone: '' },
+    ];
+    state.draw = {
+      id: 'abc123',
+      createdAt: '2026-12-09T12:00:00.000Z',
+      tokens: { a: 't1', b: 't2', c: 't3' },
+      sent: {},
+      eventSnapshot: '{}',
+      audit: {
+        passed: true,
+        participants: 3,
+        noSelfDraws: true,
+        everyoneGivesAndReceives: true,
+        restrictionsRespected: true,
+        restrictionsChecked: 0,
+        restrictionRules: 0,
+        tokensVerified: 3,
+      },
+    };
+    saveState(state, storage);
+    assert.deepEqual(loadState(storage).draw.audit, state.draw.audit);
+  });
+
   test('localStorage indisponível não lança erro', () => {
     const broken = {
       getItem() { throw new Error('bloqueado'); },

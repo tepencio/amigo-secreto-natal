@@ -1,7 +1,7 @@
 /**
  * Interface do Amigo Secreto de Natal: modo organizador e modo revelação.
  */
-import { drawAssignments, expandRestrictions, checkFeasibility, explainProblem, DrawError } from './draw.js';
+import { drawAssignments, expandRestrictions, checkFeasibility, explainProblem, auditAssignment, DrawError } from './draw.js';
 import { createRevealToken, readRevealToken, randomId } from './crypto.js';
 import {
   buildChristmasMessage,
@@ -356,16 +356,36 @@ function performDraw() {
 
   const drawId = randomId(6);
   const tokens = {};
+  let tokensVerified = 0;
   for (const id of ids) {
-    tokens[id] = createRevealToken({
+    const expectedGuest = nameOf(id);
+    const expectedTarget = nameOf(assignment[id]);
+    const token = createRevealToken({
       drawId,
-      guest: nameOf(id),
-      target: nameOf(assignment[id]),
+      guest: expectedGuest,
+      target: expectedTarget,
       event: state.event,
     });
+    const decoded = readRevealToken(token);
+    if (
+      decoded &&
+      decoded.drawId === drawId &&
+      decoded.guest === expectedGuest &&
+      decoded.target === expectedTarget
+    ) {
+      tokensVerified += 1;
+    }
+    tokens[id] = token;
   }
-  // O mapa "quem tirou quem" NÃO é salvo: só os tokens cifrados.
+
+  const audit = auditAssignment(ids, exclusions, assignment, { ruleCount: state.restrictions.length });
+  // O mapa "quem tirou quem" NÃO é salvo: só os tokens cifrados e o resumo numérico da auditoria.
   assignment = null;
+
+  if (!audit.passed || tokensVerified !== ids.length) {
+    showDrawError('A auditoria automática detectou uma inconsistência inesperada. Tente sortear novamente.');
+    return false;
+  }
 
   state.draw = {
     id: drawId,
@@ -373,6 +393,10 @@ function performDraw() {
     tokens,
     sent: {},
     eventSnapshot: eventSnapshot(),
+    audit: {
+      ...audit,
+      tokensVerified,
+    },
   };
   persist({ immediate: true });
   return true;
@@ -437,6 +461,55 @@ function initDraw() {
     persist({ immediate: true });
     renderLinks();
   });
+
+  $('#copy-audit-btn').addEventListener('click', async () => {
+    if (!state.draw?.audit) return;
+    const btn = $('#copy-audit-btn');
+    const ok = await copyText(buildAuditSummaryText(state.draw));
+    const label = btn.querySelector('.label');
+    label.textContent = ok ? 'Resumo copiado!' : 'Não foi possível copiar';
+    btn.classList.toggle('is-copied', ok);
+    setTimeout(() => {
+      label.textContent = 'Copiar resumo da auditoria';
+      btn.classList.remove('is-copied');
+    }, 2000);
+    if (ok) toast('Resumo da auditoria copiado! ✅');
+  });
+}
+
+function buildAuditItems(audit) {
+  const n = audit.participants;
+  const rulesText =
+    audit.restrictionRules > 0
+      ? `${audit.restrictionRules} ${audit.restrictionRules === 1 ? 'restrição configurada' : 'restrições configuradas'} (${audit.restrictionsChecked} ${audit.restrictionsChecked === 1 ? 'combinação bloqueada' : 'combinações bloqueadas'}) 100% respeitadas`
+      : 'Nenhuma restrição configurada';
+  return [
+    `${n} participantes — todos dão e recebem exatamente 1 presente`,
+    '0 auto-sorteios (ninguém tirou a si mesmo)',
+    rulesText,
+    `${audit.tokensVerified} de ${n} links secretos testados e íntegros (sigilo preservado)`,
+  ];
+}
+
+function buildAuditSummaryText(draw) {
+  const eventTitle = state.event.name.trim() || 'Amigo Secreto de Natal';
+  const lines = [
+    `✅ Auditoria do Amigo Secreto — ${eventTitle} (código #${draw.id})`,
+    ...buildAuditItems(draw.audit).map((item) => `• ${item}`),
+  ];
+  return lines.join('\n');
+}
+
+function renderAudit(draw) {
+  const box = $('#draw-audit');
+  if (!draw?.audit?.passed) {
+    box.hidden = true;
+    $('#draw-audit-list').replaceChildren();
+    return;
+  }
+  box.hidden = false;
+  $('#draw-audit-code').textContent = `código #${draw.id}`;
+  $('#draw-audit-list').replaceChildren(...buildAuditItems(draw.audit).map((text) => h('li', {}, text)));
 }
 
 function renderLinks() {
@@ -444,9 +517,12 @@ function renderLinks() {
   $('#draw-pending').hidden = Boolean(draw);
   $('#draw-done').hidden = !draw;
   if (!draw) {
+    renderAudit(null);
     $('#link-list').replaceChildren();
     return;
   }
+
+  renderAudit(draw);
 
   const local = isRunningLocally();
   $('#local-warning').hidden = !local;

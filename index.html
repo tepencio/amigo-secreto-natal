@@ -165,6 +165,20 @@
         <div id="draw-done" hidden>
           <p class="success" role="status" id="draw-status" tabindex="-1">🎉 Sorteio realizado! Envie o link de cada pessoa.</p>
 
+          <section id="draw-audit" class="audit" aria-labelledby="draw-audit-title" hidden>
+            <div class="audit__head">
+              <h3 class="audit__title" id="draw-audit-title">✅ Auditoria automática aprovada</h3>
+              <span class="tag audit__code" id="draw-audit-code"></span>
+            </div>
+            <ul id="draw-audit-list" class="audit__list"></ul>
+            <div class="audit__actions">
+              <button type="button" class="btn btn--ghost btn--small" id="copy-audit-btn">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>
+                <span class="label">Copiar resumo da auditoria</span>
+              </button>
+            </div>
+          </section>
+
           <div id="local-warning" class="notice notice--gold" hidden>
             <p><strong>Atenção:</strong> você está usando o app localmente (<code id="local-origin"></code>). Links locais só abrem <em>neste computador</em> — no celular dos convidados não vão funcionar.</p>
             <p>Publique esta pasta gratuitamente (Netlify Drop, GitHub Pages ou Vercel — veja o README) e cole o endereço abaixo para gerar links prontos para o celular:</p>

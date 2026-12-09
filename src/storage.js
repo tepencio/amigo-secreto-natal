@@ -91,6 +91,20 @@ export function sanitizeState(raw) {
       if (d.sent && typeof d.sent === 'object') {
         for (const id of ids) if (d.sent[id]) sent[id] = true;
       }
+      const rawAudit = d.audit && typeof d.audit === 'object' ? d.audit : null;
+      const nonNegInt = (v, fallbackVal = 0) => (Number.isInteger(v) && v >= 0 ? v : fallbackVal);
+      const audit = rawAudit
+        ? {
+            passed: Boolean(rawAudit.passed),
+            participants: nonNegInt(rawAudit.participants, ids.length),
+            noSelfDraws: Boolean(rawAudit.noSelfDraws),
+            everyoneGivesAndReceives: Boolean(rawAudit.everyoneGivesAndReceives),
+            restrictionsRespected: Boolean(rawAudit.restrictionsRespected),
+            restrictionsChecked: nonNegInt(rawAudit.restrictionsChecked, 0),
+            restrictionRules: nonNegInt(rawAudit.restrictionRules, 0),
+            tokensVerified: nonNegInt(rawAudit.tokensVerified, 0),
+          }
+        : null;
       state.draw = {
         id: str(d.id, 40),
         createdAt: str(d.createdAt, 40),
@@ -98,6 +112,7 @@ export function sanitizeState(raw) {
         sent,
         eventSnapshot: str(d.eventSnapshot, 2000),
       };
+      if (audit) state.draw.audit = audit;
     }
   }
 

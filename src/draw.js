@@ -199,15 +199,52 @@ export function drawAssignments(ids, exclusions = [], { random = Math.random } =
 
 /** Confere se um resultado é uma permutação válida que respeita as regras. */
 export function isValidAssignment(ids, exclusions, assignment) {
-  if (!assignment || typeof assignment !== 'object') return false;
-  const keys = Object.keys(assignment);
-  if (keys.length !== ids.length) return false;
-  const allowed = buildAllowed(ids, exclusions);
-  const receivers = new Set();
-  for (const g of ids) {
-    const r = assignment[g];
-    if (r === undefined || !allowed.get(g).includes(r)) return false;
-    receivers.add(r);
+  return auditAssignment(ids, exclusions, assignment).passed;
+}
+
+/**
+ * Audita um resultado de sorteio sem expor quem tirou quem.
+ * Retorna contadores e verificações booleanas para exibir ao organizador.
+ */
+export function auditAssignment(ids, exclusions = [], assignment, { ruleCount } = {}) {
+  const validIds = Array.isArray(ids) ? ids : [];
+  const idSet = new Set(validIds);
+
+  const uniqueExclusions = new Set();
+  for (const ex of exclusions || []) {
+    if (!ex || !idSet.has(ex.from) || !idSet.has(ex.to) || ex.from === ex.to) continue;
+    uniqueExclusions.add(`${ex.from}\0${ex.to}`);
   }
-  return receivers.size === ids.length;
+
+  const hasObject = Boolean(assignment && typeof assignment === 'object');
+  const keys = hasObject ? Object.keys(assignment) : [];
+  const exactKeys = keys.length === validIds.length && validIds.every((id) => Object.prototype.hasOwnProperty.call(assignment, id));
+
+  let noSelfDraws = validIds.length > 0 && exactKeys;
+  let restrictionsRespected = exactKeys;
+  const receivers = new Set();
+  let validTargets = exactKeys;
+
+  if (exactKeys) {
+    for (const g of validIds) {
+      const r = assignment[g];
+      if (!idSet.has(r)) validTargets = false;
+      if (r === g) noSelfDraws = false;
+      if (uniqueExclusions.has(`${g}\0${r}`)) restrictionsRespected = false;
+      receivers.add(r);
+    }
+  }
+
+  const everyoneGivesAndReceives = validIds.length > 0 && validTargets && receivers.size === validIds.length;
+  const passed = noSelfDraws && everyoneGivesAndReceives && restrictionsRespected;
+
+  return {
+    passed,
+    participants: validIds.length,
+    noSelfDraws,
+    everyoneGivesAndReceives,
+    restrictionsRespected,
+    restrictionsChecked: uniqueExclusions.size,
+    restrictionRules: typeof ruleCount === 'number' && ruleCount >= 0 ? ruleCount : uniqueExclusions.size,
+  };
 }

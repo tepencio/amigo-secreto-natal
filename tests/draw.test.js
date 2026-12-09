@@ -5,6 +5,7 @@ import {
   checkFeasibility,
   expandRestrictions,
   isValidAssignment,
+  auditAssignment,
   explainProblem,
   shuffle,
   DrawError,
@@ -215,7 +216,7 @@ describe('drawAssignments — aleatoriedade', () => {
   });
 });
 
-describe('isValidAssignment', () => {
+describe('isValidAssignment e auditAssignment', () => {
   test('rejeita resultados inválidos', () => {
     const ids = ['a', 'b', 'c'];
     assert.equal(isValidAssignment(ids, [], { a: 'a', b: 'c', c: 'b' }), false); // auto-sorteio
@@ -223,5 +224,36 @@ describe('isValidAssignment', () => {
     assert.equal(isValidAssignment(ids, [], { a: 'b', b: 'c' }), false); // incompleto
     assert.equal(isValidAssignment(ids, [{ from: 'a', to: 'b' }], { a: 'b', b: 'c', c: 'a' }), false);
     assert.equal(isValidAssignment(ids, [], { a: 'b', b: 'c', c: 'a' }), true);
+  });
+
+  test('auditAssignment retorna resumo numérico sem expor os pares', () => {
+    const ids = ['a', 'b', 'c', 'd'];
+    const restrictions = [{ from: 'a', to: 'b', mutual: true }];
+    const exclusions = expandRestrictions(restrictions);
+    const result = drawAssignments(ids, exclusions, { random: seeded(42) });
+    const audit = auditAssignment(ids, exclusions, result, { ruleCount: restrictions.length });
+
+    assert.deepEqual(audit, {
+      passed: true,
+      participants: 4,
+      noSelfDraws: true,
+      everyoneGivesAndReceives: true,
+      restrictionsRespected: true,
+      restrictionsChecked: 2,
+      restrictionRules: 1,
+    });
+  });
+
+  test('auditAssignment identifica exatamente qual regra falhou', () => {
+    const ids = ['a', 'b', 'c'];
+    const selfFail = auditAssignment(ids, [], { a: 'a', b: 'c', c: 'b' });
+    assert.equal(selfFail.passed, false);
+    assert.equal(selfFail.noSelfDraws, false);
+
+    const ruleFail = auditAssignment(ids, [{ from: 'a', to: 'b' }], { a: 'b', b: 'c', c: 'a' });
+    assert.equal(ruleFail.passed, false);
+    assert.equal(ruleFail.restrictionsRespected, false);
+    assert.equal(ruleFail.noSelfDraws, true);
+    assert.equal(ruleFail.everyoneGivesAndReceives, true);
   });
 });
